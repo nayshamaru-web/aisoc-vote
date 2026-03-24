@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Society — Leadership Analysis</title>
+<style>
+  /* ============================================
+     FONTS
+     ============================================ */
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=IBM+Plex+Mono:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap');
+
+  /* ============================================
+     COLOR PALETTE — techy dark blue + cyan
+     ============================================ */
+  :root {
+    --bg: #10172a;
+    --bg-surface: #161e35;
+    --surface: #1b2440;
+    --surface-hover: #212c4d;
+    --border: #2a3658;
+    --border-light: #324068;
+    --border-active: #4d8ef7;
+
+    --blue-deep: #d4deef;
+    --blue-mid: #9ab3d8;
+    --blue-accent: #5a9aff;
+    --blue-light: #7bb4ff;
+    --blue-wash: rgba(90,154,255,0.1);
+    --blue-glow: rgba(90,154,255,0.18);
+
+    --cyan: #38d9f0;
+    --cyan-dim: rgba(56,217,240,0.1);
+    --cyan-glow: rgba(56,217,240,0.22);
+
+    --text: #dce4f0;
+    --text-bright: #f0f4fa;
+    --text-secondary: #8fa0be;
+    --text-muted: #5a6d8a;
+
+    --font-serif: 'Instrument Serif', Georgia, serif;
+    --font-sans: 'DM Sans', -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', 'SF Mono', 'Fira Code', monospace;
+
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { font-size: 16px; scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  ::selection { background: var(--blue-accent); color: white; }
+
+  /* ============================================
+     BACKGROUND LAYERS
+     ============================================ */
+  .bg-grid {
+    position: fixed; inset: 0; z-index: 0; opacity: 0.12;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 70% 65% at 50% 40%, black 10%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 70% 65% at 50% 40%, black 10%, transparent 100%);
+  }
+
+  .scanlines {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+  }
+
+  .noise {
+    position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0.02;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    background-size: 256px 256px;
+  }
+
+  .particles { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+
+  .particle {
+    position: absolute; border-radius: 50%; opacity: 0;
+    animation: float-up linear infinite;
+  }
+
+  @keyframes float-up {
+    0%   { transform: translateY(100vh) scale(0); opacity: 0; }
+    10%  { opacity: 0.2; }
+    90%  { opacity: 0.2; }
+    100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+  }
+
+  /* ============================================
+     SCREEN SYSTEM
+     ============================================ */
+  .screen {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 10; opacity: 0; pointer-events: none;
+    transition: opacity 0.7s var(--ease-out);
+    padding: 2rem;
+  }
+
+  .screen.active { opacity: 1; pointer-events: all; }
+
+  .screen.scrollable {
+    overflow-y: auto; justify-content: flex-start;
+    padding-top: 3rem; padding-bottom: 3rem;
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  }
+
+  .screen.scrollable::-webkit-scrollbar { width: 4px; }
+  .screen.scrollable::-webkit-scrollbar-track { background: transparent; }
+  .screen.scrollable::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ============================================
+     PROGRESS BAR
+     ============================================ */
+  .progress-bar { position: fixed; top: 0; left: 0; width: 100%; height: 2px; z-index: 200; background: var(--bg-surface); }
+
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--blue-accent), var(--cyan));
+    transition: width 0.8s var(--ease-out);
+    box-shadow: 0 0 8px var(--cyan-glow);
+  }
+
+  /* ============================================
+     STATUS BAR
+     ============================================ */
+  .status-bar {
+    position: fixed; bottom: 0; left: 0; width: 100%; height: 30px;
+    background: var(--bg-surface); border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 1rem; font-family: var(--font-mono); font-size: 0.58rem;
+    color: var(--text-muted); z-index: 200; letter-spacing: 0.06em;
+  }
+
+  .status-dot {
+    display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--cyan); margin-right: 6px;
+    animation: pulse 2s ease infinite;
+    box-shadow: 0 0 6px var(--cyan-glow);
+  }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* ============================================
+     SCREEN 1: LANDING
+     ============================================ */
+  .landing-content { text-align: center; max-width: 560px; }
+
+  .landing-badge {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    font-family: var(--font-mono); font-size: 0.65rem;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--cyan); background: var(--cyan-dim);
+    padding: 0.4rem 1rem; border-radius: 4px;
+    border: 1px solid rgba(34,211,238,0.15);
+    margin-bottom: 2.5rem; opacity: 0; transform: translateY(10px);
+    animation: fadeUp 0.6s var(--ease-out) 0.3s forwards;
+  }
+
+  .landing-title {
+    font-family: var(--font-mono);
+    font-size: clamp(1.8rem, 4.5vw, 2.8rem);
+    font-weight: 600; line-height: 1.25;
+    color: var(--text-bright); margin-bottom: 1.2rem;
+    opacity: 0; transform: translateY(15px);
+    animation: fadeUp 0.8s var(--ease-out) 0.5s forwards;
+    letter-spacing: -0.02em;
+  }
+
+  .landing-title .accent { color: var(--blue-accent); }
+
+  .landing-sub {
+    font-size: 0.95rem; color: var(--text-secondary); line-height: 1.7;
+    margin-bottom: 3rem; opacity: 0; transform: translateY(10px);
+    animation: fadeUp 0.7s var(--ease-out) 0.7s forwards;
+  }
+
+  .landing-sub .mono { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted); }
+
+  @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+
+  /* Buttons */
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    background: transparent; color: var(--cyan);
+    font-family: var(--font-mono); font-size: 0.82rem; font-weight: 500;
+    padding: 0.8rem 1.8rem; border: 1px solid rgba(34,211,238,0.3);
+    border-radius: 4px; cursor: pointer;
+    transition: all 0.3s var(--ease-out);
+    opacity: 0; transform: translateY(10px);
+    animation: fadeUp 0.6s var(--ease-out) 0.9s forwards;
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+
+  .btn-primary:hover {
+    background: rgba(34,211,238,0.08); border-color: var(--cyan);
+    box-shadow: 0 0 20px var(--cyan-glow); transform: translateY(-1px);
+  }
+
+  .btn-arrow { transition: transform 0.3s ease; font-size: 1rem; }
+  .btn-primary:hover .btn-arrow { transform: translateX(3px); }
+
+  /* ============================================
+     SCREEN 2: DETECTION
+     ============================================ */
+  .detection-container { width: 100%; max-width: 560px; }
+
+  .detection-header {
+    font-family: var(--font-mono); font-size: 0.68rem;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--cyan);
+    margin-bottom: 2.5rem; opacity: 0;
+    display: flex; align-items: center; gap: 0.6rem;
+  }
+
+  .detection-header.show { opacity: 1; transition: opacity 0.5s ease; }
+
+  .header-blink {
+    display: inline-block; width: 8px; height: 8px;
+    border: 1.5px solid var(--cyan); border-radius: 2px;
+    animation: pulse 1.5s ease infinite;
+  }
+
+  .detect-line {
+    margin-bottom: 2rem; opacity: 0; transform: translateY(8px);
+    transition: all 0.5s var(--ease-out);
+    padding-left: 1rem; border-left: 1px solid var(--border);
+  }
+
+  .detect-line.show { opacity: 1; transform: translateY(0); border-left-color: var(--blue-accent); }
+
+  .detect-label {
+    font-family: var(--font-mono); font-size: 0.62rem;
+    color: var(--text-muted); letter-spacing: 0.08em;
+    text-transform: uppercase; margin-bottom: 0.3rem;
+  }
+
+  .detect-name {
+    font-family: var(--font-mono); font-size: clamp(1.3rem, 3vw, 1.7rem);
+    font-weight: 600; color: var(--text-bright); min-height: 1.3em;
+  }
+
+  .detect-role { font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.15rem; min-height: 1.2em; }
+
+  .detection-continue {
+    margin-top: 2.5rem; opacity: 0; transform: translateY(8px);
+    transition: all 0.5s var(--ease-out);
+  }
+
+  .detection-continue.show { opacity: 1; transform: translateY(0); }
+
+  /* ============================================
+     SCREEN 3: TEAM CARDS
+     ============================================ */
+  .cards-container { width: 100%; max-width: 720px; }
+
+  .cards-header {
+    text-align: center; margin-bottom: 2.5rem;
+    opacity: 0; transform: translateY(10px);
+  }
+
+  .cards-header.show { opacity: 1; transform: translateY(0); transition: all 0.6s var(--ease-out); }
+
+  .cards-header-label {
+    font-family: var(--font-mono); font-size: 0.62rem;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--cyan); margin-bottom: 0.6rem;
+  }
+
+  .cards-header-title {
+    font-family: var(--font-mono); font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+    font-weight: 600; color: var(--text-bright);
+  }
+
+  .cards-progress {
+    font-family: var(--font-mono); font-size: 0.62rem;
+    color: var(--text-muted); margin-top: 0.5rem; letter-spacing: 0.06em;
+  }
+
+  .card-list { display: flex; flex-direction: column; gap: 1rem; }
+
+  .team-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; padding: 1.4rem 1.6rem;
+    cursor: pointer; transition: all 0.4s var(--ease-out);
+    opacity: 0; transform: translateY(12px);
+    position: relative; overflow: hidden;
+  }
+
+  .team-card.show { opacity: 1; transform: translateY(0); }
+
+  .team-card::before {
+    content: ''; position: absolute; top: 0; left: 0;
+    width: 2px; height: 100%; background: var(--blue-accent);
+    opacity: 0; transition: opacity 0.3s ease;
+  }
+
+  .team-card:hover {
+    border-color: var(--border-light); background: var(--surface-hover);
+    box-shadow: 0 0 25px rgba(77,142,247,0.06);
+  }
+
+  .team-card:hover::before { opacity: 1; }
+
+  .team-card.analyzed { border-color: var(--blue-accent); cursor: default; }
+
+  .team-card.analyzed::before {
+    opacity: 1; background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan-glow);
+  }
+
+  .team-card.analyzed:hover { box-shadow: none; transform: none; background: var(--surface); }
+
+  .card-top { display: flex; align-items: center; justify-content: space-between; }
+
+  .card-identity { display: flex; align-items: center; gap: 1rem; }
+
+  .card-avatar {
+    width: 40px; height: 40px; border-radius: 4px;
+    background: var(--blue-wash); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); font-size: 0.68rem;
+    font-weight: 600; color: var(--blue-accent);
+    flex-shrink: 0; transition: all 0.3s ease;
+  }
+
+  .team-card.analyzed .card-avatar { background: var(--blue-accent); color: var(--bg); border-color: var(--blue-accent); }
+
+  .card-name { font-family: var(--font-mono); font-size: 1rem; font-weight: 600; color: var(--text-bright); }
+
+  .card-role {
+    font-family: var(--font-mono); font-size: 0.62rem;
+    color: var(--text-muted); letter-spacing: 0.04em; margin-top: 0.15rem;
+  }
+
+  .card-action {
+    font-family: var(--font-mono); font-size: 0.62rem;
+    color: var(--blue-accent); letter-spacing: 0.04em; white-space: nowrap;
+  }
+
+  .team-card.analyzed .card-action { color: var(--cyan); }
+
+  /* Expanded manifesto */
+  .card-expanded {
+    max-height: 0; overflow: hidden;
+    transition: max-height 1s var(--ease-out), padding 0.5s var(--ease-out);
+    padding-top: 0;
+  }
+
+  .card-expanded.open { max-height: 2000px; padding-top: 1.2rem; }
+
+  .card-divider { width: 100%; height: 1px; background: var(--border); margin-bottom: 1.2rem; }
+
+  .card-manifesto { font-size: 0.88rem; line-height: 1.75; color: var(--text-secondary); min-height: 2em; }
+
+  /* ---- MANIFESTO SUBHEADINGS: mono, bold, cyan, left-border ---- */
+  .m-subheading {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.76rem;
+    color: var(--cyan);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-top: 1.4rem;
+    margin-bottom: 0.5rem;
+    padding-left: 0.7rem;
+    border-left: 2px solid var(--cyan);
+    display: block;
+    line-height: 1.5;
+  }
+
+  .m-subheading:first-child { margin-top: 0; }
+
+  .card-manifesto strong { color: var(--text-bright); font-weight: 600; }
+
+  .typing-cursor {
+    display: inline-block; width: 2px; height: 1em;
+    background: var(--cyan); margin-left: 2px;
+    vertical-align: text-bottom; animation: blink 0.7s step-end infinite;
+  }
+
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .cards-continue {
+    text-align: center; margin-top: 2.5rem;
+    opacity: 0; transform: translateY(8px);
+    transition: all 0.5s var(--ease-out);
+  }
+
+  .cards-continue.show { opacity: 1; transform: translateY(0); }
+
+  /* ============================================
+     SCREEN 4: SYNTHESIS
+     ============================================ */
+  .synthesis-container { width: 100%; max-width: 640px; text-align: center; }
+
+  .synth-loading { opacity: 0; transition: opacity 0.5s ease; }
+  .synth-loading.show { opacity: 1; }
+
+  .synth-spinner {
+    width: 48px; height: 48px; margin: 0 auto 1.5rem; position: relative;
+  }
+
+  .synth-spinner::before, .synth-spinner::after {
+    content: ''; position: absolute; inset: 0;
+    border: 1.5px solid transparent; border-radius: 50%;
+  }
+
+  .synth-spinner::before { border-top-color: var(--cyan); animation: spin 1s linear infinite; }
+  .synth-spinner::after { border-bottom-color: var(--blue-accent); animation: spin 1.5s linear infinite reverse; inset: 5px; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .synth-loading-text {
+    font-family: var(--font-mono); font-size: 0.72rem;
+    color: var(--text-muted); letter-spacing: 0.06em;
+  }
+
+  .synth-result { opacity: 0; transform: translateY(15px); transition: all 0.8s var(--ease-out); }
+  .synth-result.show { opacity: 1; transform: translateY(0); }
+
+  .synth-label {
+    font-family: var(--font-mono); font-size: 0.62rem;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--cyan); margin-bottom: 0.6rem;
+  }
+
+  .synth-title {
+    font-family: var(--font-mono); font-size: clamp(1.5rem, 3.5vw, 2.2rem);
+    font-weight: 700; color: var(--text-bright);
+    margin-bottom: 2.5rem; letter-spacing: -0.01em;
+  }
+
+  .synth-points { display: flex; flex-direction: column; gap: 0.8rem; text-align: left; margin-bottom: 2.5rem; }
+
+  .synth-point {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; padding: 1.1rem 1.3rem;
+    display: flex; gap: 1rem; align-items: flex-start;
+    opacity: 0; transform: translateY(10px);
+    transition: all 0.5s var(--ease-out);
+  }
+
+  .synth-point.show { opacity: 1; transform: translateY(0); }
+
+  .synth-point-num {
+    font-family: var(--font-mono); font-size: 0.65rem;
+    color: var(--cyan); font-weight: 600; padding-top: 0.15rem; flex-shrink: 0;
+  }
+
+  .synth-point-title {
+    font-family: var(--font-mono); font-weight: 700; font-size: 0.88rem;
+    color: var(--text-bright); margin-bottom: 0.3rem;
+  }
+
+  .synth-point-desc { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.65; }
+
+  .synth-continue { opacity: 0; transform: translateY(8px); transition: all 0.5s var(--ease-out); }
+  .synth-continue.show { opacity: 1; transform: translateY(0); }
+
+  /* ============================================
+     SCREEN 5: CTA
+     ============================================ */
+  .cta-container {
+    text-align: center; max-width: 580px;
+    opacity: 0; transform: translateY(15px);
+    transition: all 1s var(--ease-out);
+  }
+
+  .cta-container.show { opacity: 1; transform: translateY(0); }
+
+  .cta-line {
+    width: 1px; height: 50px;
+    background: linear-gradient(to bottom, transparent, var(--cyan));
+    margin: 0 auto 2.5rem;
+  }
+
+  .cta-closing {
+    font-family: var(--font-mono);
+    font-size: clamp(1.5rem, 4vw, 2.4rem);
+    font-weight: 700; line-height: 1.35;
+    color: var(--text-bright); margin-bottom: 1.2rem;
+    letter-spacing: -0.01em;
+  }
+
+  .cta-closing .accent { color: var(--cyan); }
+
+  .cta-sub {
+    font-size: 0.95rem; color: var(--text-secondary); line-height: 1.7;
+    margin-bottom: 2.5rem; max-width: 460px; margin-left: auto; margin-right: auto;
+  }
+
+  .cta-team { display: flex; justify-content: center; gap: 2.5rem; margin-bottom: 2.5rem; flex-wrap: wrap; }
+
+  .cta-member { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+
+  .cta-avatar {
+    width: 50px; height: 50px; border-radius: 4px;
+    background: var(--surface); border: 1.5px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600;
+    color: var(--blue-accent); transition: all 0.3s ease;
+  }
+
+  .cta-member:hover .cta-avatar {
+    border-color: var(--cyan); color: var(--cyan);
+    box-shadow: 0 0 18px var(--cyan-glow);
+  }
+
+  .cta-name { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600; color: var(--text-bright); }
+  .cta-role { font-family: var(--font-mono); font-size: 0.6rem; color: var(--text-muted); letter-spacing: 0.04em; }
+
+  .vote-btn {
+    display: inline-flex; align-items: center; gap: 0.6rem;
+    background: var(--cyan); color: var(--bg);
+    font-family: var(--font-mono); font-size: 0.9rem; font-weight: 700;
+    padding: 0.9rem 2.5rem; border: none; border-radius: 4px;
+    cursor: pointer; transition: all 0.35s var(--ease-out);
+    position: relative; overflow: hidden;
+    letter-spacing: 0.06em; text-transform: uppercase;
+  }
+
+  .vote-btn::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, var(--blue-accent), var(--cyan));
+    opacity: 0; transition: opacity 0.35s ease;
+  }
+
+  .vote-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 30px var(--cyan-glow), 0 8px 25px rgba(0,0,0,0.3);
+  }
+
+  .vote-btn:hover::after { opacity: 1; }
+
+  .vote-btn span { position: relative; z-index: 1; display: flex; align-items: center; gap: 0.5rem; }
+
+  .vote-arrow { transition: transform 0.3s ease; }
+  .vote-btn:hover .vote-arrow { transform: translateX(4px); }
+
+  .cta-footnote {
+    font-family: var(--font-mono); font-size: 0.58rem;
+    color: var(--text-muted); margin-top: 2rem;
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+
+  @media (max-width: 600px) {
+    .cta-team { gap: 1.5rem; }
+    .team-card { padding: 1.1rem 1.2rem; }
+    .synth-point { flex-direction: column; gap: 0.4rem; }
+    .card-action { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="scanlines"></div>
+<div class="noise"></div>
+<div class="particles" id="particles"></div>
+<div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+
+<!-- SCREEN 1: LANDING -->
+<div class="screen active" id="screen-landing">
+  <div class="landing-content">
+    <div class="landing-badge"><span class="status-dot"></span> LSE AI Society — ExCo 2026</div>
+    <h1 class="landing-title">LSE <span class="accent">AI Society</span><br>ExCo Elections</h1>
+    <p class="landing-sub">
+      Meet the team running to lead AI Society into its next chapter.
+      <br><br>
+      <span class="mono">// 3 candidates detected — analysis pending</span>
+    </p>
+    <button class="btn-primary" onclick="startDetection()">Begin Analysis <span class="btn-arrow">→</span></button>
+  </div>
+</div>
+
+<!-- SCREEN 2: DETECTION -->
+<div class="screen" id="screen-detection">
+  <div class="detection-container">
+    <div class="detection-header" id="detect-header"><span class="header-blink"></span> Scanning candidate database…</div>
+    <div class="detect-line" id="detect-1">
+      <div class="detect-label">co-president — 01</div>
+      <div class="detect-name" id="detect-name-1"></div>
+      <div class="detect-role" id="detect-role-1"></div>
+    </div>
+    <div class="detect-line" id="detect-2">
+      <div class="detect-label">co-president — 02</div>
+      <div class="detect-name" id="detect-name-2"></div>
+      <div class="detect-role" id="detect-role-2"></div>
+    </div>
+    <div class="detect-line" id="detect-3">
+      <div class="detect-label">secretary</div>
+      <div class="detect-name" id="detect-name-3"></div>
+      <div class="detect-role" id="detect-role-3"></div>
+    </div>
+    <div class="detection-continue" id="detect-continue">
+      <button class="btn-primary" onclick="startCards()">Analyze Team <span class="btn-arrow">→</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 3: CARDS -->
+<div class="screen scrollable" id="screen-cards">
+  <div class="cards-container">
+    <div class="cards-header" id="cards-header">
+      <div class="cards-header-label">// Individual Analysis</div>
+      <div class="cards-header-title">Select each candidate to analyze</div>
+      <div class="cards-progress" id="cards-progress">[ 0 / 3 analyzed ]</div>
+    </div>
+    <div class="card-list" id="card-list"></div>
+    <div class="cards-continue" id="cards-continue">
+      <button class="btn-primary" onclick="startSynthesis()">Synthesize Findings <span class="btn-arrow">→</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 4: SYNTHESIS -->
+<div class="screen scrollable" id="screen-synthesis">
+  <div class="synthesis-container">
+    <div class="synth-loading" id="synth-loading">
+      <div class="synth-spinner"></div>
+      <div class="synth-loading-text">// synthesizing team capabilities…</div>
+    </div>
+    <div class="synth-result" id="synth-result">
+      <div class="synth-label">// Synthesis Complete</div>
+      <div class="synth-title">Why This Team</div>
+      <div class="synth-points" id="synth-points"></div>
+      <div class="synth-continue" id="synth-continue">
+        <button class="btn-primary" onclick="startCTA()">Final Assessment <span class="btn-arrow">→</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 5: CTA -->
+<div class="screen" id="screen-cta">
+  <div class="cta-container" id="cta-inner">
+    <div class="cta-line"></div>
+    <div class="cta-closing">The future of AI Society<br>isn't predicted.<br><span class="accent">It's built.</span></div>
+    <div class="cta-sub">We don't just want to run the AI Society.<br>We want to make it something you're genuinely glad exists.</div>
+    <div class="cta-team">
+      <div class="cta-member"><div class="cta-avatar">DK</div><div class="cta-name">Dhruvi</div><div class="cta-role">Co-President</div></div>
+      <div class="cta-member"><div class="cta-avatar">NM</div><div class="cta-name">Naysha</div><div class="cta-role">Co-President</div></div>
+      <div class="cta-member"><div class="cta-avatar">D</div><div class="cta-name">Deevija</div><div class="cta-role">Secretary</div></div>
+    </div>
+    <a href="https://www.lsesu.com/elections/postsandcandidates/1929/" target="_blank" rel="noopener" style="text-decoration:none;">
+      <button class="vote-btn"><span>Vote for Us <span class="vote-arrow">→</span></span></button>
+    </a>
+    <div class="cta-footnote">LSE Artificial Intelligence Society · ExCo Elections 2026</div>
+  </div>
+</div>
+
+<div class="status-bar">
+  <span><span class="status-dot"></span> AI-SOC // EXCO-26 — LIVE</span>
+  <span id="status-right">SESSION_INIT</span>
+</div>
+
+<script>
+/* ==============================================================
+   CONFIGURATION
+   ✏️  Edit candidate info and manifesto text here
+
+   MANIFESTO FORMAT:
+     {h}Heading Text   → renders as mono / bold / cyan subheading
+     <strong>text</strong>  → renders as bold inline
+     \n\n  → paragraph break
+   ============================================================== */
+const TEAM = [
+  {
+    name: "Dhruvi Karia",
+    role: "Financial Mathematics · Quantitative Analysis · Blockchain",
+    avatarInitials: "DK",
+    manifesto: `{h}Redefining AI & the Work Environment\nThe debate around AI and employment is stuck between two extremes — panic and hype. Through <strong>industry panels, career-focused workshops, and real conversations</strong> with professionals across finance, law, consulting, and tech, we'll help members understand how to position themselves in a world where AI handles the routine and humans lead with judgement, empathy, and creativity.\n\n{h}Education for Every Member\nNot everyone in this society codes — and that's a feature, not a bug. We'll build a programme that genuinely serves all members, from <strong>hands-on Python workshops for beginners</strong> to deeper dives into AI strategy and policy for those who want it.\n\n{h}Track Record\nDhruvi brings a quantitative lens shaped by financial mathematics, modelling, and blockchain. She's organized events, managed portfolios, and led communities that required <strong>showing up — consistently</strong>.`
+  },
+  {
+    name: "Naysha Maru",
+    role: "Management · Community Building · Strategy & Consulting",
+    avatarInitials: "NM",
+    manifesto: `{h}Cross-Disciplinary Hackathons\nWe want to organise hackathons where technical and non-technical students work side by side on <strong>problems worth solving</strong> — financial inclusion, mental health, sustainability, education access. The best AI solutions don't come from one kind of thinker.\n\n{h}A Community That Includes Everyone\nAI affects every discipline at LSE, and this society should feel that way. We'll actively <strong>reach out across departments</strong>, make our events accessible, and ensure diverse perspectives shape how we engage with AI.\n\n{h}Track Record\nNaysha's experience spans founding an AI society from scratch, consulting for businesses, building magazines, and creating communities that last. She brings the operational instinct to <strong>turn ideas into real programmes</strong>.`
+  },
+  {
+    name: "Deevija",
+    role: "Management · Editorial Leadership · National Symposium Presenter",
+    avatarInitials: "D",
+    manifesto: `{h}Ethics at the Centre\nAI is making decisions that affect real people — in hiring, finance, healthcare, education. Not "AI ethics" as a buzzword, but <strong>real, sometimes uncomfortable conversations</strong> about who benefits, who doesn't, and what our responsibility is as future professionals.\n\n{h}Bringing Disciplines Together\nOne of LSE's greatest strengths is the diversity of what people study here. Creating events that <strong>bring together economists, lawyers, sociologists, and computer scientists</strong> to tackle AI's biggest questions from every angle.\n\n{h}Supporting the Society's Growth\nAs Secretary, I'll be the operational backbone — <strong>coordinating projects, nurturing partnerships, and building a committee</strong> that reflects the breadth of LSE. A strong committee makes everything else possible.\n\n{h}Track Record\nFounded and run a student magazine, presented industry analysis at a national symposium, and knows that <strong>ideas without execution are just talk</strong>.`
+  }
+];
+
+const SYNTHESIS_POINTS = [
+  {
+    title: "Complementary Expertise, Not Overlap",
+    desc: "Quantitative analysis meets community strategy meets operational rigour. Three different skill sets, one coherent vision — a society that serves every member, not just the technical ones."
+  },
+  {
+    title: "Ethics as a Running Conversation",
+    desc: "At LSE — the intersection of policy, economics, law, and society — this team won't treat AI ethics as a once-a-year panel. They'll embed it into every event, every discussion, every decision."
+  },
+  {
+    title: "Builders, Not Talkers",
+    desc: "Between them: hackathons organized, societies founded, portfolios managed, magazines published, national-level presentations delivered. This team creates things that didn't exist before."
+  },
+  {
+    title: "A Society for Every Discipline",
+    desc: "AI affects every field at LSE. This team will actively reach across departments, make events accessible, and ensure diverse perspectives shape how the society engages with AI. Not everyone codes — and that's a feature, not a bug."
+  }
+];
+
+/* ==============================================================
+   STATE
+   ============================================================== */
+let analyzedCount = 0;
+const analyzedSet = new Set();
+
+/* ==============================================================
+   PARTICLES
+   ============================================================== */
+(function() {
+  const c = document.getElementById('particles');
+  for (let i = 0; i < 22; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const s = Math.random() * 2.5 + 1;
+    p.style.cssText = `width:${s}px;height:${s}px;left:${Math.random()*100}%;background:var(--${Math.random()>0.5?'cyan':'blue-accent'});animation-duration:${Math.random()*14+10}s;animation-delay:${Math.random()*10}s`;
+    c.appendChild(p);
+  }
+})();
+
+/* ==============================================================
+   UTILITIES
+   ============================================================== */
+const $ = id => document.getElementById(id);
+const setProgress = pct => $('progress').style.width = pct + '%';
+const setStatus = t => $('status-right').textContent = t;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const s = $(id);
+  s.classList.add('active');
+  if (s.classList.contains('scrollable')) s.scrollTop = 0;
+}
+
+/* ==============================================================
+   TYPEWRITER — plain text into an element
+   ============================================================== */
+function typeWriter(el, text, speed, cb) {
+  let i = 0;
+  el.textContent = '';
+  const cur = document.createElement('span');
+  cur.className = 'typing-cursor';
+  el.appendChild(cur);
+  (function t() {
+    if (i < text.length) {
+      el.insertBefore(document.createTextNode(text.charAt(i)), cur);
+      i++;
+      setTimeout(t, speed + Math.random() * speed * 0.5);
+    } else { cur.remove(); if (cb) cb(); }
+  })();
+}
+
+/* ==============================================================
+   TYPEWRITER — rich manifesto with {h} headings and <strong>
+   ============================================================== */
+function typeWriterManifesto(el, raw, speed) {
+  el.innerHTML = '';
+  const cur = document.createElement('span');
+  cur.className = 'typing-cursor';
+  el.appendChild(cur);
+
+  const paragraphs = raw.split('\n\n');
+  let pi = 0;
+
+  function next() {
+    if (pi >= paragraphs.length) { cur.remove(); return; }
+    const block = paragraphs[pi++];
+
+    if (block.startsWith('{h}')) {
+      const lines = block.split('\n');
+      const hText = lines[0].replace('{h}', '');
+      const body = lines.slice(1).join(' ');
+
+      const hEl = document.createElement('span');
+      hEl.className = 'm-subheading';
+      el.insertBefore(hEl, cur);
+
+      twInto(hEl, hText, speed * 0.7, () => {
+        if (body.trim()) {
+          twRich(el, cur, body, speed, () => { addBreak(); next(); });
+        } else { addBreak(); next(); }
+      });
+    } else {
+      twRich(el, cur, block, speed, () => { addBreak(); next(); });
+    }
+  }
+
+  function addBreak() {
+    const br = document.createElement('div');
+    br.style.height = '0.6rem';
+    el.insertBefore(br, cur);
+  }
+
+  next();
+}
+
+function twInto(el, text, speed, cb) {
+  let i = 0;
+  (function t() {
+    if (i < text.length) { el.appendChild(document.createTextNode(text.charAt(i))); i++; setTimeout(t, speed + Math.random() * speed * 0.4); }
+    else { if (cb) cb(); }
+  })();
+}
+
+function twRich(container, cursor, html, speed, cb) {
+  const segs = []; const re = /<strong>(.*?)<\/strong>/g;
+  let li = 0, m;
+  while ((m = re.exec(html)) !== null) {
+    if (m.index > li) segs.push({ t: html.slice(li, m.index), b: false });
+    segs.push({ t: m[1], b: true }); li = re.lastIndex;
+  }
+  if (li < html.length) segs.push({ t: html.slice(li), b: false });
+
+  const chars = [];
+  segs.forEach(s => { for (const c of s.t) chars.push({ c, b: s.b }); });
+
+  let i = 0, isBold = false, span = null;
+  (function t() {
+    if (i < chars.length) {
+      const { c: ch, b } = chars[i];
+      if (b && !isBold) { span = document.createElement('strong'); container.insertBefore(span, cursor); isBold = true; }
+      else if (!b && isBold) { span = null; isBold = false; }
+      const tn = document.createTextNode(ch);
+      if (isBold && span) span.appendChild(tn); else container.insertBefore(tn, cursor);
+      i++;
+      const d = (ch === '.' || ch === ',') ? speed * 5 : ch === ' ' ? speed * 1.2 : speed + Math.random() * speed * 0.3;
+      setTimeout(t, d);
+    } else { if (cb) cb(); }
+  })();
+}
+
+/* ==============================================================
+   SCREEN FLOWS
+   ============================================================== */
+function startDetection() {
+  setProgress(10); setStatus('SCANNING'); showScreen('screen-detection');
+  setTimeout(() => $('detect-header').classList.add('show'), 200);
+
+  TEAM.forEach((m, i) => {
+    setTimeout(() => {
+      $('detect-' + (i+1)).classList.add('show');
+      setTimeout(() => {
+        typeWriter($('detect-name-' + (i+1)), m.name, 40, () => {
+          typeWriter($('detect-role-' + (i+1)), m.role, 18);
+        });
+      }, 300);
+      setProgress(10 + ((i+1) / TEAM.length) * 20);
+    }, 800 + i * 1600);
+  });
+
+  setTimeout(() => {
+    $('detect-continue').classList.add('show');
+    setProgress(30); setStatus('CANDIDATES_LOADED');
+  }, 800 + TEAM.length * 1600 + 800);
+}
+
+function startCards() {
+  setProgress(35); setStatus('ANALYSIS_MODE'); showScreen('screen-cards');
+  const list = $('card-list'); list.innerHTML = '';
+
+  TEAM.forEach((m, i) => {
+    const card = document.createElement('div');
+    card.className = 'team-card'; card.dataset.index = i;
+    card.innerHTML = `<div class="card-top"><div class="card-identity"><div class="card-avatar">${m.avatarInitials}</div><div><div class="card-name">${m.name}</div><div class="card-role">${m.role}</div></div></div><div class="card-action" id="card-action-${i}">[ analyze → ]</div></div><div class="card-expanded" id="card-expanded-${i}"><div class="card-divider"></div><div class="card-manifesto" id="card-manifesto-${i}"></div></div>`;
+    card.addEventListener('click', () => analyzeCard(i));
+    list.appendChild(card);
+  });
+
+  setTimeout(() => $('cards-header').classList.add('show'), 200);
+  document.querySelectorAll('.team-card').forEach((c, i) => {
+    setTimeout(() => c.classList.add('show'), 400 + i * 200);
+  });
+}
+
+function analyzeCard(i) {
+  if (analyzedSet.has(i)) return;
+  analyzedSet.add(i); analyzedCount++;
+
+  const card = document.querySelector(`.team-card[data-index="${i}"]`);
+  card.classList.add('analyzed');
+  $('card-action-' + i).textContent = '[ ✓ complete ]';
+  $('card-expanded-' + i).classList.add('open');
+  typeWriterManifesto($('card-manifesto-' + i), TEAM[i].manifesto, 5);
+
+  $('cards-progress').textContent = `[ ${analyzedCount} / 3 analyzed ]`;
+  setProgress(35 + (analyzedCount / 3) * 30);
+  setStatus('ANALYZING_' + TEAM[i].name.split(' ')[0].toUpperCase());
+
+  if (analyzedCount === 3) {
+    setTimeout(() => { $('cards-continue').classList.add('show'); setStatus('ANALYSIS_COMPLETE'); }, 3000);
+  }
+}
+
+function startSynthesis() {
+  setProgress(70); setStatus('SYNTHESIZING'); showScreen('screen-synthesis');
+  const loading = $('synth-loading'), result = $('synth-result');
+  setTimeout(() => loading.classList.add('show'), 200);
+
+  const pc = $('synth-points'); pc.innerHTML = '';
+  SYNTHESIS_POINTS.forEach((pt, i) => {
+    const d = document.createElement('div');
+    d.className = 'synth-point'; d.id = 'synth-point-' + i;
+    d.innerHTML = `<div class="synth-point-num">0${i+1}</div><div><div class="synth-point-title">${pt.title}</div><div class="synth-point-desc">${pt.desc}</div></div>`;
+    pc.appendChild(d);
+  });
+
+  setTimeout(() => {
+    loading.classList.remove('show');
+    setTimeout(() => {
+      loading.style.display = 'none'; result.classList.add('show'); setProgress(80);
+      SYNTHESIS_POINTS.forEach((_, i) => {
+        setTimeout(() => { $('synth-point-' + i).classList.add('show'); setProgress(80 + ((i+1)/SYNTHESIS_POINTS.length)*15); }, 400 + i * 400);
+      });
+      setTimeout(() => { $('synth-continue').classList.add('show'); setProgress(95); setStatus('SYNTHESIS_COMPLETE'); }, 400 + SYNTHESIS_POINTS.length * 400 + 500);
+    }, 200);
+  }, 2800);
+}
+
+function startCTA() {
+  setProgress(100); setStatus('VOTE_NOW'); showScreen('screen-cta');
+  setTimeout(() => $('cta-inner').classList.add('show'), 300);
+}
+</script>
+</body>
+</html>
